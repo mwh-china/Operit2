@@ -173,6 +173,24 @@ jobs:
           RELEASE_KEY_PASSWORD=$env:ANDROID_RELEASE_KEY_PASSWORD
           "@ | Set-Content -Path (Join-Path $secretsDir "android-signing.properties") -Encoding utf8
 
+      - name: Install Android SDK CMake
+        shell: pwsh
+        run: |
+          $sdk = $env:ANDROID_HOME
+          if ([string]::IsNullOrWhiteSpace($sdk)) { $sdk = $env:ANDROID_SDK_ROOT }
+          if ([string]::IsNullOrWhiteSpace($sdk)) { throw "Android SDK location is unknown" }
+          Write-Host "Android SDK: $sdk"
+          Get-ChildItem (Join-Path $sdk "cmake") -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
+          $cmake = Join-Path $sdk "cmake\3.22.1\bin\cmake.exe"
+          if (-not (Test-Path -LiteralPath $cmake)) {
+            $sdkManager = Get-ChildItem (Join-Path $sdk "cmdline-tools") -Recurse -Filter "sdkmanager.bat" -ErrorAction SilentlyContinue |
+              Select-Object -First 1
+            if (-not $sdkManager) { throw "sdkmanager.bat not found under $sdk" }
+            & $sdkManager.FullName --install "cmake;3.22.1"
+          }
+          if (-not (Test-Path -LiteralPath $cmake)) { throw "Android SDK cmake 3.22.1 is still missing at $cmake" }
+          & $cmake --version
+
       - name: Cache source-built Android V8
         uses: actions/cache@v4
         with:
